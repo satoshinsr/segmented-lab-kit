@@ -70,14 +70,14 @@ Each of these was produced on purpose on Linux, apart from expired certificates.
 | What you see | Cause | What to do |
 | --- | --- | --- |
 | `required variable SENSOR_PASSWORD is missing a value` | TLS profile without `.env` | Run `scripts/gen_users.sh` |
-| Broker exits with `Unable to load CA certificates` | TLS profile started before `scripts/gen_certs.sh` | See the note below this table |
+| Broker exits with `Unable to load CA certificates` | TLS profile started before `scripts/gen_certs.sh` | Run `scripts/gen_certs.sh` and follow the commands it prints. See the note below |
 | `cannot reach mqtt-broker:8883, retrying` | Broker stopped, or the TLS handshake failed | Read the broker log. A handshake failure leaves an `OpenSSL Error` line there |
 | The same message, with `alert unknown ca` in the broker log | Certificates regenerated while some containers still use the old set | `docker compose down`, then `up -d` |
 | `connect to mqtt-broker:8883: Not authorized`, repeating | Password in `.env` does not match `broker/passwords` | `scripts/gen_users.sh --force`, then `down` and `up -d` |
 | `failed to create network ... Address already in use` | Another network on this machine uses the subnet | Remove it, or change the lab's addresses |
 | `Resource is still in use` when stopping | The router is still running | `docker compose --profile routed down` |
 
-The missing-certificate case leaves a mess. When Docker is asked to mount a file that does not exist, it creates an empty directory with that name, so `certs/ca.crt` becomes a folder and `gen_certs.sh` then fails with `Is a directory`. Stop the lab, delete `certs/`, and run the script again. On Linux those folders may belong to root and need `sudo` to remove.
+The missing-certificate case leaves something behind. When Docker is asked to mount a file that does not exist, it creates an empty directory with that name, so `certs/ca.crt` becomes a folder. `gen_certs.sh` checks for this before it writes anything. It exits with code 1 and prints the commands that stop the lab, remove those directories and generate the certificates. They use `rmdir`, which refuses to delete a directory with anything in it, and include `sudo` when your account cannot write to `certs/`.
 
 Certificates last 30 days. After that, expect the `cannot reach` message. This is the one row that has not been reproduced, and `scripts/gen_certs.sh --force` is the remedy.
 

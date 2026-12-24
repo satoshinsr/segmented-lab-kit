@@ -1,6 +1,6 @@
 # Build log
 
-Version tested: initial release, December 2026.
+Covers the initial release and one later fix, December 2026.
 
 ## Test environment
 
@@ -21,6 +21,8 @@ Static and unit checks:
 - All three leaf certificates verified against the CA, and the broker certificate verified for the host name `mqtt-broker`.
 - A second run refused to overwrite the CA, and `--force` replaced it.
 - The directory was mode 0700 and `ca.key` 0600. The temporary directory was deleted afterwards.
+
+Later fix: starting the TLS profile before generating certificates used to leave directories that made `gen_certs.sh` fail with an unhelpful OpenSSL error. The script now detects them and prints recovery commands. This was checked by causing the fault in Docker, once with every certificate missing and once with only `broker.key` missing. Running the printed commands brought telemetry back both times. The `sudo` form was printed for an ordinary user but not executed.
 
 Live lab checks:
 

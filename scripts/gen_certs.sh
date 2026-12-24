@@ -19,7 +19,8 @@ for arg in "$@"; do
     *) [ -z "$out_dir" ] || { usage >&2; exit 2; }; out_dir="$arg" ;;
   esac
 done
-out_dir="${out_dir:-$(cd "$(dirname "$0")/.." && pwd)/certs}"
+repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
+out_dir="${out_dir:-$repo_dir/certs}"
 
 command -v openssl >/dev/null 2>&1 || { echo "error: openssl not found" >&2; exit 1; }
 
@@ -29,6 +30,36 @@ export MSYS_NO_PATHCONV=1
 umask 077
 mkdir -p "$out_dir"
 cd "$out_dir"
+
+# Starting the TLS profile before this script makes Docker create an empty
+# directory in place of each missing file. Stop before writing anything.
+blocked=()
+for file in {ca,broker,sensor-sim,collector}.{crt,key}; do
+  [ ! -d "$file" ] || blocked+=("$file")
+done
+if [ "${#blocked[@]}" -gt 0 ]; then
+  here="${PWD#"$repo_dir"/}"
+  as_root=""
+  [ -w . ] || as_root="sudo "
+  force_flag=" --force"
+  if [ -z "$(find . -mindepth 1 ! -type d)" ]; then
+    # No real files here, so the output directory can go as well.
+    force_flag=""
+    blocked+=("")
+  fi
+  {
+    echo "error: found directories where certificate files should be in $PWD"
+    echo "Docker creates these when the TLS profile starts before the certificates exist."
+    echo "To recover, run:"
+    echo
+    printf '  cd %q\n' "$repo_dir"
+    echo "  docker compose --profile routed down"
+    printf '  %srmdir' "$as_root"
+    printf ' %q' "${blocked[@]/#/$here/}"
+    printf '\n  bash scripts/gen_certs.sh%s %q\n' "$force_flag" "$here"
+  } >&2
+  exit 1
+fi
 
 if [ -e ca.key ] && [ "$force" -ne 1 ]; then
   echo "error: $out_dir already has a CA. Use --force to replace it." >&2
