@@ -86,7 +86,7 @@ Do them in order the first time. Lab 02 depends on the files generated in lab 01
 | `scripts/router.sh` | Forwarding rules for the optional router |
 | `tests/` | Unit tests and static checks on the compose files |
 
-[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the design. [docs/BUILD_LOG.md](docs/BUILD_LOG.md) lists what was tested and what was not.
+[docs/FIELD_GUIDE.md](docs/FIELD_GUIDE.md) covers running, fixing and extending the lab. [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the design. [docs/BUILD_LOG.md](docs/BUILD_LOG.md) lists what was tested and what was not.
 
 ## Tests
 
