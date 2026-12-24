@@ -1,0 +1,23 @@
+# Generated TLS material. None of this belongs in Git.
+certs/
+*.key
+*.pem
+*.crt
+*.csr
+*.srl
+*.p12
+
+# Generated broker credentials and the active ACL
+.env
+broker/passwords
+broker/acl.conf
+
+# Packet captures
+*.pcap
+*.pcapng
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/

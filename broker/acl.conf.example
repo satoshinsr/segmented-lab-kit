@@ -1,0 +1,10 @@
+# scripts/gen_users.sh copies this file to broker/acl.conf, which Git ignores.
+# Anything not granted here is denied.
+
+# The simulator publishes telemetry and reads nothing.
+user sensor-sim
+topic write lab/sensors/+/telemetry
+
+# The collector reads the sensor topics and publishes nothing.
+user collector
+topic read lab/sensors/#

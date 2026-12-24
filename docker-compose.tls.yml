@@ -1,0 +1,56 @@
+# TLS profile: an override, always used together with the base file.
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
+# Run scripts/gen_certs.sh and scripts/gen_users.sh first.
+
+services:
+  mqtt-broker:
+    volumes:
+      # Same container path as the base file, so this replaces the plaintext config.
+      - ./broker/mosquitto-tls.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./broker/acl.conf:/mosquitto/config/acl.conf:ro
+      - ./broker/passwords:/mosquitto/config/passwords:ro
+      - ./certs/ca.crt:/mosquitto/certs/ca.crt:ro
+      - ./certs/broker.crt:/mosquitto/certs/broker.crt:ro
+      - ./certs/broker.key:/mosquitto/certs/broker.key:ro
+
+  sensor-sim:
+    environment:
+      MQTT_PORT: "8883"
+      MQTT_USERNAME: sensor-sim
+      MQTT_PASSWORD: ${SENSOR_PASSWORD:?run scripts/gen_users.sh first}
+      MQTT_CA_FILE: /certs/ca.crt
+      MQTT_CERT_FILE: /certs/client.crt
+      MQTT_KEY_FILE: /certs/client.key
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/sensor-sim.crt:/certs/client.crt:ro
+      - ./certs/sensor-sim.key:/certs/client.key:ro
+
+  collector:
+    environment:
+      MQTT_PORT: "8883"
+      MQTT_USERNAME: collector
+      MQTT_PASSWORD: ${COLLECTOR_PASSWORD:?run scripts/gen_users.sh first}
+      MQTT_CA_FILE: /certs/ca.crt
+      MQTT_CERT_FILE: /certs/client.crt
+      MQTT_KEY_FILE: /certs/client.key
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/collector.crt:/certs/client.crt:ro
+      - ./certs/collector.key:/certs/client.key:ro
+
+  # Holds both client identities, so lab 02 can act as either one.
+  lab-client:
+    environment:
+      SENSOR_PASSWORD: ${SENSOR_PASSWORD:?run scripts/gen_users.sh first}
+      COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD:?run scripts/gen_users.sh first}
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/sensor-sim.crt:/certs/sensor-sim.crt:ro
+      - ./certs/sensor-sim.key:/certs/sensor-sim.key:ro
+      - ./certs/collector.crt:/certs/collector.crt:ro
+      - ./certs/collector.key:/certs/collector.key:ro
+
+  router:
+    environment:
+      FORWARD_PORT: "8883"

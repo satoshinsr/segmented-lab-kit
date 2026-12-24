@@ -1,0 +1,104 @@
+# Plaintext profile: MQTT on 1883, no authentication, no encryption.
+# It is insecure on purpose, for use inside the lab networks only.
+# No service publishes a port to the host.
+name: segmented-lab-kit
+
+services:
+  mqtt-broker:
+    image: eclipse-mosquitto:2.1.4-alpine
+    container_name: mqtt-broker
+    volumes:
+      - ./broker/mosquitto-plaintext.conf:/mosquitto/config/mosquitto.conf:ro
+    networks:
+      iot_net:
+        ipv4_address: 10.10.10.10
+
+  sensor-sim:
+    build:
+      context: ./services
+      dockerfile: sensor_sim/Dockerfile
+    container_name: sensor-sim
+    depends_on: [mqtt-broker]
+    environment:
+      MQTT_HOST: mqtt-broker
+      MQTT_PORT: "1883"
+      SENSOR_IDS: bench-01,bench-02
+      PUBLISH_INTERVAL: "5"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      iot_net:
+        ipv4_address: 10.10.10.20
+
+  collector:
+    build:
+      context: ./services
+      dockerfile: collector/Dockerfile
+    container_name: collector
+    depends_on: [mqtt-broker]
+    environment:
+      MQTT_HOST: mqtt-broker
+      MQTT_PORT: "1883"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      iot_net:
+        ipv4_address: 10.10.10.30
+
+  # Same image as the broker because it already contains mosquitto_pub, nc and
+  # ping. Here it only sleeps, so you can exec into it.
+  untrusted-node:
+    image: eclipse-mosquitto:2.1.4-alpine
+    container_name: untrusted-node
+    entrypoint: ["sleep", "infinity"]
+    init: true
+    networks:
+      untrusted_net:
+        ipv4_address: 10.10.20.50
+
+  # Off by default. A client inside the IoT subnet for running mosquitto_pub and
+  # mosquitto_sub by hand: docker compose run --rm lab-client
+  lab-client:
+    image: eclipse-mosquitto:2.1.4-alpine
+    profiles: [tools]
+    entrypoint: ["sh"]
+    networks:
+      iot_net:
+
+  # Off by default. Lab 03 starts it to open one TCP port between the subnets.
+  router:
+    image: nicolaka/netshoot:v0.14
+    container_name: router
+    profiles: [routed]
+    environment:
+      FORWARD_PORT: "1883"
+    command: ["sh", "/router.sh"]
+    init: true
+    cap_add: [NET_ADMIN]
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    volumes:
+      - ./scripts/router.sh:/router.sh:ro
+    networks:
+      iot_net:
+        ipv4_address: 10.10.10.2
+      untrusted_net:
+        ipv4_address: 10.10.20.2
+
+networks:
+  iot_net:
+    name: lab_iot_net
+    ipam:
+      config:
+        - subnet: 10.10.10.0/24
+          ip_range: 10.10.10.128/25  # automatic addresses stay clear of the fixed ones
+          gateway: 10.10.10.1
+  untrusted_net:
+    name: lab_untrusted_net
+    ipam:
+      config:
+        - subnet: 10.10.20.0/24
+          ip_range: 10.10.20.128/25  # automatic addresses stay clear of the fixed ones
+          gateway: 10.10.20.1
